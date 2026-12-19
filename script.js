@@ -101,7 +101,6 @@
   };
 
   const motes = [];
-  const bursts = [];
 
   function spawnMote(initial = false) {
     const angle = Math.random() * Math.PI * 2;
@@ -181,30 +180,8 @@
     updateInteractiveState(e.target);
   }, { passive: true });
 
-  window.addEventListener("pointerdown", (e) => {
+  window.addEventListener("pointerdown", () => {
     pointerEl.classList.add("pressed");
-
-    for (const m of motes) {
-      const dx = m.x - e.clientX;
-      const dy = m.y - e.clientY;
-      const d = Math.hypot(dx, dy) || 1;
-      const push = Math.max(0, (100 - d) / 100) * 6.5;
-      m.vx += (dx / d) * push;
-      m.vy += (dy / d) * push;
-    }
-
-    for (let i = 0; i < 8; i++) {
-      const angle = (Math.PI * 2 * i) / 8 + (Math.random() - 0.5) * 0.4;
-      const speed = 1.4 + Math.random() * 2.2;
-      bursts.push({
-        x: e.clientX + 6,
-        y: e.clientY + 6,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed,
-        radius: 0.9 + Math.random() * 1.4,
-        alpha: 0.95
-      });
-    }
   }, { passive: true });
 
   window.addEventListener("pointerup", () => {
@@ -272,31 +249,11 @@
       }
     }
 
-    for (let i = bursts.length - 1; i >= 0; i--) {
-      const b = bursts[i];
-      b.x += b.vx;
-      b.y += b.vy;
-      b.vx *= 0.93;
-      b.vy *= 0.93;
-      b.alpha -= 0.032;
-
-      if (b.alpha <= 0) {
-        bursts.splice(i, 1);
-        continue;
-      }
-
-      ctx.fillStyle = `rgba(255, 255, 255, ${b.alpha})`;
-      ctx.beginPath();
-      ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
     requestAnimationFrame(render);
   }
 
   requestAnimationFrame(render);
 })();
-
 
 
 
