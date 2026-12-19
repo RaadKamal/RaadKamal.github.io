@@ -53,6 +53,249 @@
 
         });
 
+   (() => {
+  if (!window.matchMedia || !window.matchMedia("(pointer: fine)").matches) return;
+
+  const CONFIG = {
+    moteCount: 44,
+    spreadRadius: 72,
+    arrowScale: 1
+  };
+
+  document.documentElement.classList.add("sd-active");
+
+  const canvas = document.getElementById("sd-canvas");
+  const ctx = canvas.getContext("2d", { alpha: true });
+  const pointerEl = document.getElementById("sd-pointer");
+  const arrowSvg = document.getElementById("sd-arrow-svg");
+
+  arrowSvg.style.width = `${24 * CONFIG.arrowScale}px`;
+  arrowSvg.style.height = `${24 * CONFIG.arrowScale}px`;
+
+  let w = 0;
+  let h = 0;
+  let dpr = 1;
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    w = window.innerWidth;
+    h = window.innerHeight;
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  resize();
+  window.addEventListener("resize", resize);
+
+  const mouse = {
+    x: w * 0.5,
+    y: h * 0.5,
+    vx: 0,
+    vy: 0,
+    visible: false
+  };
+
+  const cloud = {
+    x: mouse.x,
+    y: mouse.y
+  };
+
+  const motes = [];
+  const bursts = [];
+
+  function spawnMote(initial = false) {
+    const angle = Math.random() * Math.PI * 2;
+    const dist = Math.pow(Math.random(), 0.55) * CONFIG.spreadRadius;
+    const radius = 0.7 + Math.pow(Math.random(), 2.2) * 2.1;
+    const isBlueTinted = Math.random() < 0.24;
+
+    return {
+      ox: Math.cos(angle) * dist,
+      oy: Math.sin(angle) * dist,
+      vx: (Math.random() - 0.5) * 0.28,
+      vy: -0.06 - Math.random() * 0.24,
+      radius,
+      phase: Math.random() * Math.PI * 2,
+      twinkleSpeed: 0.018 + Math.random() * 0.032,
+      driftPhase: Math.random() * Math.PI * 2,
+      driftSpeed: 0.008 + Math.random() * 0.016,
+      alpha: initial ? 0.35 + Math.random() * 0.65 : 0,
+      maxAlpha: 0.35 + Math.random() * 0.65,
+      tint: isBlueTinted ? "205, 228, 255" : "255, 255, 255",
+      lag: 0.045 + Math.random() * 0.085,
+      x: mouse.x + Math.cos(angle) * dist,
+      y: mouse.y + Math.sin(angle) * dist
+    };
+  }
+
+  for (let i = 0; i < CONFIG.moteCount; i++) {
+    motes.push(spawnMote(true));
+  }
+
+  function updateInteractiveState(target) {
+    if (!target || !(target instanceof Element)) {
+      pointerEl.classList.remove("hovering", "text-mode");
+      return;
+    }
+
+    const isText = Boolean(
+      target.closest(
+        'input:not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), textarea, [contenteditable="true"]'
+      )
+    );
+
+    if (isText) {
+      pointerEl.classList.add("text-mode");
+      pointerEl.classList.remove("hovering");
+      return;
+    }
+
+    pointerEl.classList.remove("text-mode");
+
+    const isInteractive = Boolean(
+      target.closest('a, button, [role="button"], select, label, summary, [data-cursor="hover"]')
+    );
+
+    pointerEl.classList.toggle("hovering", isInteractive);
+  }
+
+  window.addEventListener("pointermove", (e) => {
+    mouse.vx = e.clientX - mouse.x;
+    mouse.vy = e.clientY - mouse.y;
+    mouse.x = e.clientX;
+    mouse.y = e.clientY;
+
+    pointerEl.style.transform = `translate3d(${mouse.x}px, ${mouse.y}px, 0)`;
+
+    if (!mouse.visible) {
+      mouse.visible = true;
+      cloud.x = mouse.x;
+      cloud.y = mouse.y;
+      motes.forEach((m) => {
+        m.x = mouse.x + m.ox;
+        m.y = mouse.y + m.oy;
+      });
+      pointerEl.classList.add("visible");
+    }
+
+    updateInteractiveState(e.target);
+  }, { passive: true });
+
+  window.addEventListener("pointerdown", (e) => {
+    pointerEl.classList.add("pressed");
+
+    for (const m of motes) {
+      const dx = m.x - e.clientX;
+      const dy = m.y - e.clientY;
+      const d = Math.hypot(dx, dy) || 1;
+      const push = Math.max(0, (100 - d) / 100) * 6.5;
+      m.vx += (dx / d) * push;
+      m.vy += (dy / d) * push;
+    }
+
+    for (let i = 0; i < 8; i++) {
+      const angle = (Math.PI * 2 * i) / 8 + (Math.random() - 0.5) * 0.4;
+      const speed = 1.4 + Math.random() * 2.2;
+      bursts.push({
+        x: e.clientX + 6,
+        y: e.clientY + 6,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        radius: 0.9 + Math.random() * 1.4,
+        alpha: 0.95
+      });
+    }
+  }, { passive: true });
+
+  window.addEventListener("pointerup", () => {
+    pointerEl.classList.remove("pressed");
+  }, { passive: true });
+
+  document.addEventListener("mouseleave", () => {
+    mouse.visible = false;
+    pointerEl.classList.remove("visible");
+  });
+
+  document.addEventListener("mouseenter", () => {
+    mouse.visible = true;
+    pointerEl.classList.add("visible");
+  });
+
+  function render() {
+    ctx.clearRect(0, 0, w, h);
+
+    if (mouse.visible) {
+      cloud.x += (mouse.x + 8 - cloud.x) * 0.14;
+      cloud.y += (mouse.y + 8 - cloud.y) * 0.14;
+
+      for (const m of motes) {
+        m.phase += m.twinkleSpeed;
+        m.driftPhase += m.driftSpeed;
+
+        m.ox += m.vx + Math.cos(m.driftPhase) * 0.12;
+        m.oy += m.vy + Math.sin(m.driftPhase * 0.9) * 0.12;
+        m.vx *= 0.92;
+        m.vy *= 0.92;
+
+        const distFromOrigin = Math.hypot(m.ox, m.oy);
+        if (distFromOrigin > CONFIG.spreadRadius * 1.25) {
+          m.ox *= 0.94;
+          m.oy *= 0.94;
+        }
+
+        const targetX = cloud.x + m.ox;
+        const targetY = cloud.y + m.oy;
+        m.x += (targetX - m.x) * m.lag;
+        m.y += (targetY - m.y) * m.lag;
+
+        if (m.alpha < m.maxAlpha) {
+          m.alpha = Math.min(m.maxAlpha, m.alpha + 0.02);
+        }
+
+        const twinkle = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(m.phase));
+        const a = m.alpha * twinkle;
+
+        if (m.radius > 1.55) {
+          const glow = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, m.radius * 3.4);
+          glow.addColorStop(0, `rgba(${m.tint}, ${a * 0.55})`);
+          glow.addColorStop(1, `rgba(${m.tint}, 0)`);
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(m.x, m.y, m.radius * 3.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.fillStyle = `rgba(${m.tint}, ${a})`;
+        ctx.beginPath();
+        ctx.arc(m.x, m.y, m.radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    for (let i = bursts.length - 1; i >= 0; i--) {
+      const b = bursts[i];
+      b.x += b.vx;
+      b.y += b.vy;
+      b.vx *= 0.93;
+      b.vy *= 0.93;
+      b.alpha -= 0.032;
+
+      if (b.alpha <= 0) {
+        bursts.splice(i, 1);
+        continue;
+      }
+
+      ctx.fillStyle = `rgba(255, 255, 255, ${b.alpha})`;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    requestAnimationFrame(render);
+  }
+
+  requestAnimationFrame(render);
+})();
 
 
 
