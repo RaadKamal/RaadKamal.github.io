@@ -58,7 +58,7 @@
 
   const CONFIG = {
     moteCount: 11,
-    spreadRadius: 36,
+    spreadRadius: 54,
     arrowScale: 1
   };
 
