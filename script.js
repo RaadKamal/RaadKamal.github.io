@@ -57,8 +57,8 @@
   if (!window.matchMedia || !window.matchMedia("(pointer: fine)").matches) return;
 
   const CONFIG = {
-    moteCount: 11,
-    spreadRadius: 54,
+    moteCount: 8,
+    spreadRadius: 44,
     arrowScale: 1
   };
 
